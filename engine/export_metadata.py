@@ -15,16 +15,43 @@ def export_metadata(volume_json: Path, page_counts: dict[str, int], out_dir: Pat
     data = json.loads(volume_json.read_text(encoding="utf-8"))
     spec = data["spec"]
     pub = data["publisher"]
+    n_puzzles = len(data["puzzles"])
+    families = {sec["family"] for sec in spec["sections"]}
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for lang in ("de", "en"):
         t = spec["titles"][lang]
-        pages = page_counts.get(lang, 172)
+        pages = page_counts.get(lang, 150)
         caliper = 0.0025 if spec["paper"] == "cream" else 0.002252
         spine_in = round(pages * caliper, 4)
 
         bullets_html = "".join(f"<li>{b}</li>" for b in t["back_bullets"])
         desc_html = f"<p><b>{t['back_headline']}</b></p><p>{t['back_blurb']}</p><ul>{bullets_html}</ul>"
+
+        if families == {"nonogram"}:
+            cats = (
+                [
+                    "Bücher > Freizeit, Haus & Garten > Freizeit & Hobby > Rätsel & Quiz > Logikrätsel",
+                    "Bücher > Freizeit, Haus & Garten > Freizeit & Hobby > Rätsel & Quiz > Bilderrätsel & Nonogramme",
+                ]
+                if lang == "de"
+                else [
+                    "Books > Humor & Entertainment > Puzzles & Games > Logic & Brain Teasers",
+                    "Books > Humor & Entertainment > Puzzles & Games > Puzzles",
+                ]
+            )
+        else:
+            cats = (
+                [
+                    "Bücher > Freizeit, Haus & Garten > Freizeit & Hobby > Rätsel & Quiz > Logikrätsel",
+                    "Bücher > Freizeit, Haus & Garten > Freizeit & Hobby > Spiele > Denkspiele",
+                ]
+                if lang == "de"
+                else [
+                    "Books > Humor & Entertainment > Puzzles & Games > Logic & Brain Teasers",
+                    "Books > Humor & Entertainment > Puzzles & Games > Math Games",
+                ]
+            )
 
         meta = {
             "platform": "Amazon KDP Paperback",
@@ -37,17 +64,7 @@ def export_metadata(volume_json: Path, page_counts: dict[str, int], out_dir: Pat
             "series": t["series"],
             "description_html": desc_html,
             "backend_keywords_7": t["keywords"],
-            "categories_suggested": (
-                [
-                    "Bücher > Freizeit, Haus & Garten > Freizeit & Hobby > Rätsel & Quiz > Logikrätsel",
-                    "Bücher > Freizeit, Haus & Garten > Freizeit & Hobby > Spiele > Denkspiele",
-                ]
-                if lang == "de"
-                else [
-                    "Books > Humor & Entertainment > Puzzles & Games > Logic & Brain Teasers",
-                    "Books > Humor & Entertainment > Puzzles & Games > Math Games",
-                ]
-            ),
+            "categories_suggested": cats,
             "print_specs": {
                 "trim_in": f"{spec['trim_in']['width']}x{spec['trim_in']['height']}",
                 "paper": spec["paper"],
@@ -74,18 +91,23 @@ def export_metadata(volume_json: Path, page_counts: dict[str, int], out_dir: Pat
         out_file.write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
     # Polar.sh Digital E-Ink Mega-Pack listing
+    vol_num = spec.get("series_number", 1)
+    en_title = spec["titles"]["en"]["cover_line1"] + " " + spec["titles"]["en"]["cover_line2"]
     polar_meta = {
         "platform": "Polar.sh (Merchant of Record — Global VAT handled)",
-        "product_name": f"{pub['brand']['imprint_name']} — Vol. 1: 200 Loop & Bridges Hyperlinked E-Ink Edition (DE + EN)",
+        "product_name": f"{pub['brand']['imprint_name']} — Vol. {vol_num}: {n_puzzles} {en_title} Hyperlinked E-Ink Edition (DE + EN)",
         "price_eur": spec["pricing"]["polar_eink_eur"],
         "includes": [
             "Hyperlinked E-Ink PDF (reMarkable 2 / Paper Pro / Kindle Scribe / Supernote / Boox)",
             "1-tap navigation: Contents <-> Puzzle <-> Solution <-> Back",
             "Includes both German (DE) and English (EN) editions",
-            "Verified touch targets >= 32x32 pt, sub-3MB crisp vector file",
+            "Verified touch targets >= 32x22 pt, crisp vector E-Ink layout",
         ],
         "free_sample": "Includes free 5-page E-Ink Device-Test PDF on companion site before purchase",
     }
+    viols_p = lint_mapping(polar_meta, path="polar_listing")
+    if viols_p:
+        raise RuntimeError(f"IP Linter failed on polar_listing: {viols_p}")
     (out_dir / "polar_listing.yaml").write_text(
         yaml.safe_dump(polar_meta, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
@@ -94,8 +116,8 @@ def export_metadata(volume_json: Path, page_counts: dict[str, int], out_dir: Pat
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--volume", type=Path, required=True)
-    ap.add_argument("--pages-de", type=int, default=172)
-    ap.add_argument("--pages-en", type=int, default=172)
+    ap.add_argument("--pages-de", type=int, default=150)
+    ap.add_argument("--pages-en", type=int, default=150)
     ap.add_argument("--out-dir", type=Path, required=True)
     args = ap.parse_args()
     export_metadata(args.volume, {"de": args.pages_de, "en": args.pages_en}, args.out_dir)

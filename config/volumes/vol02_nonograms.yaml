@@ -1,0 +1,107 @@
+volume_id: vol02_nonograms
+series_number: 2
+roman_number: "II"
+seed: 20261202
+cover_bg_hex: "#1E3A30"     # Deep Botanical Pine (collectible European clothbound twin to Band I)
+paper_inset_hex: "#F5EFE2"  # Warm Unbleached Book Cream
+accent_hex: "#B5893D"       # Muted Bookbinding Brass / Ochre
+trim_in:
+  width: 8.5
+  height: 11.0
+paper: white                # KDP white paper caliper = 0.002252 in/page
+
+pricing:
+  de_eur: 12.95
+  us_usd: 12.95
+  uk_gbp: 10.95
+  polar_eink_eur: 6.90
+
+titles:
+  de:
+    title: "Nonogramm Rätselbuch für Erwachsene – Großformat"
+    cover_line1: "Nonogramme"
+    cover_line2: "im Großformat"
+    subtitle: "120 knifflige Bildlogik-Rätsel mit geprüfter Lösung (Mittel bis Experte)"
+    cover_sub: "120 Bildlogik-Rätsel · Großformat"
+    series: "MonoGrid Edition · Band II"
+    back_headline: "Reine Bildlogik. Kein Raten. Jedes Motiv eindeutig lösbar."
+    back_blurb: >-
+      Viele Nonogramm-Hefte frustrieren mit winzigen Kästchen, fehlenden Hilfslinien
+      oder abstrakten Zufallsmustern, die am Ende nur durch blindes Ausprobieren
+      aufgehen. Jedes der 120 Bildlogik-Rätsel in diesem Großformat-Band offenbart ein
+      erkennbares, klassisches Motiv – mathematisch auf genau eine eindeutige Lösung
+      geprüft und rein logisch Zeile für Zeile lösbar.
+    back_bullets:
+      - "120 erkennbare Motive in drei klaren Stufen: 10×10 Einstieg, 15×15 Fordernd und 20×20 Experte"
+      - "100 % zeilenlogisch und eindeutig lösbar – garantiert ohne Raten und ohne Zufallsrauschen"
+      - "Großzügiges Großformat (8,5×11 Zoll) mit einer Aufgabe pro Seite und mindestens 5,5 mm großen Feldern"
+      - "Kräftige 5×5-Orientierungslinien und ruhige Typografie auf klarem weißem Papier"
+      - "Illustrierte Schritt-für-Schritt-Anleitung sowie vollständiger Lösungsteil mit Motivnamen"
+    keywords:
+      - "nonogramm rätselbuch erwachsene großformat"
+      - "nonogramme für erwachsene schwer"
+      - "bildlogik rätselbuch mit lösungen"
+      - "japanische bildrätsel logik erwachsene"
+      - "logikrätsel buch großdruck erwachsene"
+      - "denksport nonogramm ohne raten"
+      - "rätselbuch erwachsene geschenk logik"
+  en:
+    title: "Large-Print Nonogram Puzzles for Adults"
+    cover_line1: "Large-Print"
+    cover_line2: "Nonograms"
+    subtitle: "120 Challenging Picture Logic Grids with Verified Unique Solutions (Medium to Expert)"
+    cover_sub: "120 Picture Logic Grids · Medium to Expert"
+    series: "MonoGrid Edition · Vol. II"
+    back_headline: "Pure Picture Logic. Zero Guessing. Every Motif Uniquely Solvable."
+    back_blurb: >-
+      Too many nonogram books disappoint with tiny cramped squares, muddy clues, or
+      random noise patterns that dead-end into guesswork. Every one of the 120 picture
+      logic puzzles in this large-format edition reveals a crisp, recognizable named
+      motif—mathematically verified to have a single unique solution solvable purely
+      by line-by-line deduction.
+    back_bullets:
+      - "120 recognizable motifs across three calibrated tiers: 10×10 Foundation, 15×15 Challenging, and 20×20 Expert"
+      - "100% pure line-logic deduction—guaranteed zero guessing and zero random noise grids"
+      - "Spacious large-print layout (8.5×11 in), one puzzle per page with generous ≥ 5.5 mm squares"
+      - "Bold 5×5 architectural gridlines and crisp typography on bright white paper"
+      - "Illustrated step-by-step tutorial plus full visual Solutions section with motif reveals"
+    keywords:
+      - "large print nonogram puzzles for adults"
+      - "nonogram puzzle book adults challenging"
+      - "picture logic puzzles unique solutions"
+      - "japanese logic picture grids adults"
+      - "griddlers nonograms large format book"
+      - "deductive logic puzzle book gift"
+      - "zero guessing nonogram grids"
+
+sections:
+  - id: nonogram_foundation
+    family: nonogram
+    tier: 1
+    label_de: "Teil I · Einstieg & Klarheit (10×10)"
+    label_en: "Part I · Foundation (10×10)"
+    count: 40
+    rows: 10
+    cols: 10
+    min_score: 10
+    max_score: 200
+  - id: nonogram_challenging
+    family: nonogram
+    tier: 2
+    label_de: "Teil II · Fordernd (15×15)"
+    label_en: "Part II · Challenging (15×15)"
+    count: 40
+    rows: 15
+    cols: 15
+    min_score: 20
+    max_score: 300
+  - id: nonogram_expert
+    family: nonogram
+    tier: 3
+    label_de: "Teil III · Experte (20×20)"
+    label_en: "Part III · Expert (20×20)"
+    count: 40
+    rows: 20
+    cols: 20
+    min_score: 30
+    max_score: 450

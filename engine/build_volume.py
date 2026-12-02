@@ -1,8 +1,8 @@
 """Generates a complete, deterministic, QA-verified volume JSON from a YAML spec.
 
-Also extracts one clean worked tutorial puzzle per puzzle family (small 5x5 Loop
-and 6x6 Bridges with explicit step-by-step intermediate board states) and runs the
-IP/trademark linter over all metadata before writing output.
+Supports Loop, Bridges, and Nonogram puzzle families, extracts clean worked tutorial
+specimens per family present in the volume, and runs the IP/trademark linter over all
+metadata and motif names before writing output.
 """
 
 from __future__ import annotations
@@ -21,15 +21,32 @@ import yaml
 from engine.bridges_engine import generate_bridges_puzzle
 from engine.ip_linter import lint_mapping
 from engine.loop_engine import generate_loop_puzzle
+from engine.nonogram_engine import build_verified_nonogram
+from engine.nonogram_motifs import get_motifs_for_tier, get_tutorial_motif
 
 
-def _gen_one(task: tuple[str, int, int, int, int, int, int, str, int]) -> dict:
-    family, rows, cols, tier, seed, min_s, max_s, section_id, number = task
+def _gen_one(task: tuple[str, int, int, int, int, int, int, str, int, int]) -> dict:
+    family, rows, cols, tier, seed, min_s, max_s, section_id, number, idx_in_sec = task
     pid = f"{family[0].upper()}{number:03d}"
     if family == "loop":
         p = generate_loop_puzzle(rows, cols, tier, seed, min_score=min_s, max_score=max_s)
     elif family == "bridges":
         p = generate_bridges_puzzle(rows, cols, tier, seed, min_score=min_s, max_score=max_s)
+    elif family == "nonogram":
+        motifs = get_motifs_for_tier(tier)
+        m = motifs[idx_in_sec]
+        if m.rows != rows or m.cols != cols:
+            raise ValueError(f"Motif {m.motif_id} size {m.rows}x{m.cols} != section {rows}x{cols}")
+        p = build_verified_nonogram(
+            m.grid,
+            motif_id=m.motif_id,
+            name_de=m.name_de,
+            name_en=m.name_en,
+            category=m.category,
+            tier=tier,
+            seed=seed,
+            max_flips=8,
+        )
     else:
         raise ValueError(f"Unknown puzzle family: {family}")
     return p.to_dict(puzzle_id=pid, number=number, section_id=section_id)
@@ -48,7 +65,7 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
         raise SystemExit(1)
 
     base_seed = int(spec["seed"])
-    tasks: list[tuple[str, int, int, int, int, int, int, str, int]] = []
+    tasks: list[tuple[str, int, int, int, int, int, int, str, int, int]] = []
     num = 1
     for sec_idx, sec in enumerate(spec["sections"]):
         for i in range(int(sec["count"])):
@@ -63,6 +80,7 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
                 int(sec.get("max_score", 300)),
                 sec["id"],
                 num,
+                i,
             ))
             num += 1
 
@@ -70,9 +88,38 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
     with ProcessPoolExecutor(max_workers=workers) as ex:
         puzzles = list(ex.map(_gen_one, tasks))
 
-    # Generate concise 5x5 Loop & 6x6 Bridges worked tutorial specimens
-    tut_loop = generate_loop_puzzle(5, 5, tier=1, seed=base_seed + 999001, min_score=6, max_score=60)
-    tut_bridges = generate_bridges_puzzle(6, 6, tier=1, seed=base_seed + 999002, min_score=6, max_score=60)
+    # Lint puzzle metadata (e.g. Nonogram motif names)
+    p_viols = lint_mapping(
+        [{"id": p["id"], "de": p.get("name_de", ""), "en": p.get("name_en", "")} for p in puzzles],
+        path="puzzles",
+    )
+    if p_viols:
+        for v in p_viols:
+            print(f"[IP LINTER FAIL] {v.source}: '{v.term}' -> {v.reason}", file=sys.stderr)
+        raise SystemExit(1)
+
+    # Generate concise worked tutorial specimens for each family present in this volume
+    families = {sec["family"] for sec in spec["sections"]}
+    tutorials: dict[str, dict] = {}
+    if "loop" in families:
+        tut_loop = generate_loop_puzzle(5, 5, tier=1, seed=base_seed + 999001, min_score=6, max_score=60)
+        tutorials["loop"] = tut_loop.to_dict("TUT_L", 0, "tutorial_loop")
+    if "bridges" in families:
+        tut_bridges = generate_bridges_puzzle(6, 6, tier=1, seed=base_seed + 999002, min_score=6, max_score=60)
+        tutorials["bridges"] = tut_bridges.to_dict("TUT_B", 0, "tutorial_bridges")
+    if "nonogram" in families:
+        tm = get_tutorial_motif()
+        tut_nono = build_verified_nonogram(
+            tm.grid,
+            motif_id=tm.motif_id,
+            name_de=tm.name_de,
+            name_en=tm.name_en,
+            category=tm.category,
+            tier=1,
+            seed=base_seed + 999003,
+            max_flips=4,
+        )
+        tutorials["nonogram"] = tut_nono.to_dict("TUT_N", 0, "tutorial_nonogram")
 
     canonical_bytes = json.dumps(puzzles, sort_keys=True).encode("utf-8")
     edition_hash = hashlib.sha256(canonical_bytes).hexdigest()[:10].upper()
@@ -83,10 +130,7 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
         "seed": base_seed,
         "spec": spec,
         "publisher": pub,
-        "tutorials": {
-            "loop": tut_loop.to_dict("TUT_L", 0, "tutorial_loop"),
-            "bridges": tut_bridges.to_dict("TUT_B", 0, "tutorial_bridges"),
-        },
+        "tutorials": tutorials,
         "puzzles": puzzles,
     }
 
