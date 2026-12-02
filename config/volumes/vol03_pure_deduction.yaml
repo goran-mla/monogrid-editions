@@ -1,0 +1,139 @@
+volume_id: vol03_pure_deduction
+series_number: 3
+roman_number: "III"
+seed: 20261203
+cover_bg_hex: "#4A1F28"     # Deep Burgundy Oxblood (completing the European clothbound trilogy!)
+paper_inset_hex: "#F5EFE2"  # Warm Unbleached Book Cream
+accent_hex: "#B5893D"       # Muted Bookbinding Brass / Ochre
+trim_in:
+  width: 6.0
+  height: 9.0
+paper: cream                # KDP cream paper caliper = 0.0025 in/page
+
+pricing:
+  de_eur: 11.95
+  us_usd: 11.95
+  uk_gbp: 9.95
+  polar_eink_eur: 6.90
+
+titles:
+  de:
+    title: "Knobelbuch für Erwachsene – Logik pur"
+    cover_line1: "Logik pur"
+    cover_line2: "für Erwachsene"
+    subtitle: "200 Hochhäuser-, Sternen- & Zelt-Rätsel mit geprüfter Lösung (Schwer bis Experte)"
+    cover_sub: "200 Hochhäuser-, Sternen- & Zelt-Rätsel"
+    series: "MonoGrid Edition · Band III"
+    back_headline: "Drei klassische Logikwelten. Kein Raten. Jede Aufgabe eindeutig lösbar."
+    back_blurb: >-
+      Wer klassische Denksportaufgaben liebt, kennt den Frust über unsaubere
+      Rätselhefte mit winzigen Diagrammen oder mehrdeutigen Endstellungen. Dieser
+      dritte Band vereint drei zeitlose Logikfamilien – Hochhäuser, Sternenschlacht
+      und Zeltlager – in 200 sorgfältig geprüften Aufgaben, die sich Schritt für
+      Schritt rein deduktiv lösen lassen.
+    back_bullets:
+      - "70 Hochhäuser-Rätsel (5×5 Fordernd & 6×6 Experte) mit klarer Sichtlinien-Logik"
+      - "65 Sternenschlacht-Rätsel (1-Stern 7×7 & 2-Sterne 9×9) mit präzisen Gebietsgrenzen"
+      - "65 Zeltlager-Rätsel (8×8 Fordernd & 10×10 Experte) mit eindeutiger Baum-Zelt-Zuordnung"
+      - "100 % deduktiv und eindeutig lösbar – mathematisch geprüft, garantiert ohne Raten"
+      - "Illustrierte Schritt-für-Schritt-Anleitungen & ruhige Buchtypografie auf Cremepapier (6×9 Zoll)"
+    keywords:
+      - "knobelbuch für erwachsene logik pur"
+      - "hochhäuser rätselbuch erwachsene"
+      - "sternenschlacht star battle rätsel"
+      - "zeltlager bäume zelte rätselbuch"
+      - "logikrätsel schwer experte lösung"
+      - "denksport buch erwachsene ohne raten"
+      - "japanische logikrätsel mix geschenk"
+  en:
+    title: "Pure Deduction Logic Puzzles for Adults"
+    cover_line1: "Pure Deduction"
+    cover_line2: "Logic Puzzles"
+    subtitle: "200 Skyscrapers, Star Battle & Tents Grids with Verified Unique Solutions (Hard to Expert)"
+    cover_sub: "200 Skyscrapers, Star Battle & Tents Grids"
+    series: "MonoGrid Edition · Vol. III"
+    back_headline: "Three Classic Deduction Families. Zero Guessing. Every Grid Verified."
+    back_blurb: >-
+      Serious logic solvers deserve crisp diagrams, fair rules, and zero
+      trial-and-error dead ends. This third volume brings together three beloved
+      pure-deduction families—Skyscrapers, Star Battle, and Tents & Trees—in 200
+      mathematically verified grids designed for calm, focused pen-on-paper
+      reasoning from Challenging to Expert.
+    back_bullets:
+      - "70 Skyscrapers puzzles (5×5 Challenging & 6×6 Expert) built on visibility deduction"
+      - "65 Star Battle puzzles (1-Star 7×7 & 2-Star 9×9) with bold, clean region borders"
+      - "65 Tents & Trees puzzles (8×8 Challenging & 10×10 Expert) with exact 1-to-1 pairing"
+      - "100% pure deductive paths—mathematically proven unique solutions, zero guessing"
+      - "Illustrated step-by-step tutorials for all three families on warm cream paper (6×9 in)"
+    keywords:
+      - "pure deduction logic puzzles adults"
+      - "skyscrapers logic puzzle book hard"
+      - "star battle puzzle book two star"
+      - "tents and trees logic puzzle book"
+      - "hard logic puzzle mix verified"
+      - "deductive brain teasers expert book"
+      - "zero guessing logic grids gift"
+
+sections:
+  - id: skyscrapers_challenging
+    family: skyscrapers
+    tier: 2
+    label_de: "Teil I · Hochhäuser — Fordernd (5×5)"
+    label_en: "Part I · Skyscrapers — Challenging (5×5)"
+    count: 35
+    rows: 5
+    cols: 5
+    min_score: 20
+    max_score: 220
+  - id: skyscrapers_expert
+    family: skyscrapers
+    tier: 3
+    label_de: "Teil II · Hochhäuser — Experte (6×6)"
+    label_en: "Part II · Skyscrapers — Expert (6×6)"
+    count: 35
+    rows: 6
+    cols: 6
+    min_score: 35
+    max_score: 340
+  - id: star_battle_challenging
+    family: star_battle
+    tier: 2
+    stars: 1
+    label_de: "Teil III · Sternenschlacht — 1 Stern (7×7)"
+    label_en: "Part III · Star Battle — 1-Star (7×7)"
+    count: 30
+    rows: 7
+    cols: 7
+    min_score: 12
+    max_score: 220
+  - id: star_battle_expert
+    family: star_battle
+    tier: 3
+    stars: 2
+    label_de: "Teil IV · Sternenschlacht — 2 Sterne (9×9)"
+    label_en: "Part IV · Star Battle — 2-Star (9×9)"
+    count: 35
+    rows: 9
+    cols: 9
+    min_score: 28
+    max_score: 420
+  - id: tents_challenging
+    family: tents
+    tier: 2
+    label_de: "Teil V · Zeltlager — Fordernd (8×8)"
+    label_en: "Part V · Tents & Trees — Challenging (8×8)"
+    count: 35
+    rows: 8
+    cols: 8
+    min_score: 16
+    max_score: 250
+  - id: tents_expert
+    family: tents
+    tier: 3
+    label_de: "Teil VI · Zeltlager — Experte (10×10)"
+    label_en: "Part VI · Tents & Trees — Expert (10×10)"
+    count: 30
+    rows: 10
+    cols: 10
+    min_score: 26
+    max_score: 400

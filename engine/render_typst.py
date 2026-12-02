@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -449,6 +450,409 @@ def render_nonogram_svg(
     return out_path
 
 
+def render_skyscrapers_svg(
+    puzzle: dict,
+    out_path: Path,
+    show_solution: bool = False,
+    partial_cells: Optional[list[tuple[int, int, int]]] = None,
+    cell_px: float = 30.0,
+) -> Path:
+    """Crisp pure-vector SVG renderer for Skyscrapers (Hochhäuser) with bold exterior visibility clues."""
+    n = puzzle["rows"]
+    clues = puzzle["clues"]
+    sol = puzzle["solution_grid"]
+
+    clue_band = cell_px * 0.88
+    pad = cell_px * 0.18
+    gx = pad + clue_band
+    gy = pad + clue_band
+    gw = n * cell_px
+    gh = n * cell_px
+    w = gx + gw + clue_band + pad
+    h = gy + gh + clue_band + pad
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.1f} {h:.1f}" width="{w:.1f}" height="{h:.1f}">'
+    ]
+    parts.append(f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" fill="#FFFFFF"/>')
+
+    # Subtle highlight tint for partial deduced cells in Tutorial Panel 2
+    if not show_solution and partial_cells:
+        for r, c, _ in partial_cells:
+            x = gx + c * cell_px
+            y = gy + r * cell_px
+            parts.append(
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell_px:.1f}" height="{cell_px:.1f}" fill="#EFECE4"/>'
+            )
+
+    # Internal gridlines
+    for k in range(1, n):
+        y = gy + k * cell_px
+        parts.append(
+            f'<line x1="{gx:.1f}" y1="{y:.1f}" x2="{gx + gw:.1f}" y2="{y:.1f}" stroke="#555555" stroke-width="0.72"/>'
+        )
+        x = gx + k * cell_px
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{gy:.1f}" x2="{x:.1f}" y2="{gy + gh:.1f}" stroke="#555555" stroke-width="0.72"/>'
+        )
+
+    # Bold outer grid border
+    parts.append(
+        f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" fill="none" stroke="#000000" stroke-width="2.0"/>'
+    )
+
+    # Exterior visibility clues (bold IBM Plex Sans)
+    fs_clue = cell_px * 0.52
+    for c in range(n):
+        cx = gx + (c + 0.5) * cell_px
+        tv = clues["top"][c]
+        if tv is not None:
+            ty = gy - clue_band * 0.46 + fs_clue * 0.35
+            parts.append(
+                f'<text x="{cx:.1f}" y="{ty:.1f}" text-anchor="middle" '
+                f'font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-weight="700" '
+                f'font-size="{fs_clue:.1f}" fill="#000000">{tv}</text>'
+            )
+        bv = clues["bottom"][c]
+        if bv is not None:
+            ty = gy + gh + clue_band * 0.50 + fs_clue * 0.35
+            parts.append(
+                f'<text x="{cx:.1f}" y="{ty:.1f}" text-anchor="middle" '
+                f'font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-weight="700" '
+                f'font-size="{fs_clue:.1f}" fill="#000000">{bv}</text>'
+            )
+
+    for r in range(n):
+        cy = gy + (r + 0.5) * cell_px
+        lv = clues["left"][r]
+        if lv is not None:
+            tx = gx - clue_band * 0.48
+            parts.append(
+                f'<text x="{tx:.1f}" y="{cy + fs_clue * 0.35:.1f}" text-anchor="middle" '
+                f'font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-weight="700" '
+                f'font-size="{fs_clue:.1f}" fill="#000000">{lv}</text>'
+            )
+        rv = clues["right"][r]
+        if rv is not None:
+            tx = gx + gw + clue_band * 0.48
+            parts.append(
+                f'<text x="{tx:.1f}" y="{cy + fs_clue * 0.35:.1f}" text-anchor="middle" '
+                f'font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-weight="700" '
+                f'font-size="{fs_clue:.1f}" fill="#000000">{rv}</text>'
+            )
+
+    # Solution or tutorial deduced tower heights (clean IBM Plex Serif inside cells)
+    fs_val = cell_px * 0.56
+    if show_solution:
+        for r in range(n):
+            for c in range(n):
+                cx = gx + (c + 0.5) * cell_px
+                cy = gy + (r + 0.5) * cell_px + fs_val * 0.35
+                parts.append(
+                    f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" '
+                    f'font-family="IBM Plex Serif, DejaVu Serif, serif" font-weight="600" '
+                    f'font-size="{fs_val:.1f}" fill="#000000">{sol[r][c]}</text>'
+                )
+    elif partial_cells:
+        for r, c, v in partial_cells:
+            cx = gx + (c + 0.5) * cell_px
+            cy = gy + (r + 0.5) * cell_px + fs_val * 0.35
+            parts.append(
+                f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" '
+                f'font-family="IBM Plex Serif, DejaVu Serif, serif" font-weight="700" '
+                f'font-size="{fs_val:.1f}" fill="#000000">{v}</text>'
+            )
+
+    parts.append("</svg>")
+    out_path.write_text("".join(parts), encoding="utf-8")
+    return out_path
+
+
+def _star_polygon_points(cx: float, cy: float, outer_r: float, inner_r: float) -> str:
+    pts = []
+    for i in range(10):
+        ang = -math.pi / 2.0 + i * math.pi / 5.0
+        rad = outer_r if i % 2 == 0 else inner_r
+        pts.append(f"{cx + rad * math.cos(ang):.2f},{cy + rad * math.sin(ang):.2f}")
+    return " ".join(pts)
+
+
+def _greedy_region_coloring(n: int, regions: list[list[int]]) -> list[int]:
+    adj: list[set[int]] = [set() for _ in range(n)]
+    for r in range(n):
+        for c in range(n):
+            u = regions[r][c]
+            if r + 1 < n:
+                v = regions[r + 1][c]
+                if u != v:
+                    adj[u].add(v)
+                    adj[v].add(u)
+            if c + 1 < n:
+                v = regions[r][c + 1]
+                if u != v:
+                    adj[u].add(v)
+                    adj[v].add(u)
+    colors = [-1] * n
+    for u in range(n):
+        used = {colors[v] for v in adj[u] if colors[v] != -1}
+        col = 0
+        while col in used:
+            col += 1
+        colors[u] = col
+    return colors
+
+
+def render_star_battle_svg(
+    puzzle: dict,
+    out_path: Path,
+    show_solution: bool = False,
+    partial_stars: Optional[list[tuple[int, int]]] = None,
+    partial_empty: Optional[list[tuple[int, int]]] = None,
+    editorial_plate: bool = False,
+    ink_color: str = "#4A1F28",
+    cell_px: float = 28.0,
+) -> Path:
+    """Crisp pure-vector SVG renderer for Star Battle with bold irregular region walls & 5-point stars."""
+    n = puzzle["rows"]
+    regions = puzzle["regions"]
+    sol = puzzle["solution_grid"]
+
+    pad = cell_px * 0.24
+    gx = pad
+    gy = pad
+    gw = n * cell_px
+    gh = n * cell_px
+    w = gw + 2 * pad
+    h = gh + 2 * pad
+
+    fg = ink_color if editorial_plate else "#000000"
+    thin_col = "#C4B9A6" if editorial_plate else "#A0A0A0"
+    wall_sw = 2.35 if editorial_plate else 2.05
+    outer_sw = 2.50 if editorial_plate else 2.20
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.1f} {h:.1f}" width="{w:.1f}" height="{h:.1f}">'
+    ]
+
+    # Subtle warm cartographic region shading on Deep Burgundy editorial cover plate
+    if editorial_plate:
+        rcols = _greedy_region_coloring(n, regions)
+        palette = ["#FBF8F1", "#ECE3D0", "#F4EDE0", "#E3D7C0", "#F7F2E7"]
+        for r in range(n):
+            for c in range(n):
+                x = gx + c * cell_px
+                y = gy + r * cell_px
+                fill = palette[rcols[regions[r][c]] % len(palette)]
+                parts.append(
+                    f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell_px:.1f}" height="{cell_px:.1f}" fill="{fill}"/>'
+                )
+    else:
+        parts.append(f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" fill="#FFFFFF"/>')
+
+    # Thin internal cell gridlines (ONLY within the same region)
+    for r in range(n):
+        for c in range(n):
+            x = gx + c * cell_px
+            y = gy + r * cell_px
+            if c + 1 < n and regions[r][c] == regions[r][c + 1]:
+                parts.append(
+                    f'<line x1="{x + cell_px:.1f}" y1="{y:.1f}" x2="{x + cell_px:.1f}" y2="{y + cell_px:.1f}" '
+                    f'stroke="{thin_col}" stroke-width="0.45"/>'
+                )
+            if r + 1 < n and regions[r][c] == regions[r + 1][c]:
+                parts.append(
+                    f'<line x1="{x:.1f}" y1="{y + cell_px:.1f}" x2="{x + cell_px:.1f}" y2="{y + cell_px:.1f}" '
+                    f'stroke="{thin_col}" stroke-width="0.45"/>'
+                )
+
+    # Tutorial excluded marks (light crisp X)
+    if not show_solution and partial_empty:
+        xr = cell_px * 0.16
+        for r, c in partial_empty:
+            mx = gx + (c + 0.5) * cell_px
+            my = gy + (r + 0.5) * cell_px
+            parts.append(
+                f'<line x1="{mx-xr:.1f}" y1="{my-xr:.1f}" x2="{mx+xr:.1f}" y2="{my+xr:.1f}" stroke="#666666" stroke-width="1.15"/>'
+                f'<line x1="{mx+xr:.1f}" y1="{my-xr:.1f}" x2="{mx-xr:.1f}" y2="{my+xr:.1f}" stroke="#666666" stroke-width="1.15"/>'
+            )
+
+    # Crisp geometric 5-point vector stars (solution or tutorial partial)
+    stars_to_draw = (
+        [(r, c) for r in range(n) for c in range(n) if sol[r][c] == 1]
+        if show_solution
+        else (partial_stars or [])
+    )
+    outer_r = cell_px * 0.355
+    inner_r = cell_px * 0.148
+    for r, c in stars_to_draw:
+        cx = gx + (c + 0.5) * cell_px
+        cy = gy + (r + 0.52) * cell_px
+        pts = _star_polygon_points(cx, cy, outer_r, inner_r)
+        parts.append(f'<polygon points="{pts}" fill="{fg}"/>')
+
+    # Bold irregular region walls (drawn on top with square linecaps for razor-sharp corners!)
+    for r in range(n):
+        for c in range(n):
+            x = gx + c * cell_px
+            y = gy + r * cell_px
+            if c + 1 < n and regions[r][c] != regions[r][c + 1]:
+                parts.append(
+                    f'<line x1="{x + cell_px:.1f}" y1="{y:.1f}" x2="{x + cell_px:.1f}" y2="{y + cell_px:.1f}" '
+                    f'stroke="{fg}" stroke-width="{wall_sw:.2f}" stroke-linecap="square"/>'
+                )
+            if r + 1 < n and regions[r][c] != regions[r + 1][c]:
+                parts.append(
+                    f'<line x1="{x:.1f}" y1="{y + cell_px:.1f}" x2="{x + cell_px:.1f}" y2="{y + cell_px:.1f}" '
+                    f'stroke="{fg}" stroke-width="{wall_sw:.2f}" stroke-linecap="square"/>'
+                )
+
+    # Bold outer puzzle border
+    parts.append(
+        f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" '
+        f'fill="none" stroke="{fg}" stroke-width="{outer_sw:.2f}"/>'
+    )
+
+    parts.append("</svg>")
+    out_path.write_text("".join(parts), encoding="utf-8")
+    return out_path
+
+
+def _conifer_tree_svg(x: float, y: float, s: float, fg: str = "#000000") -> str:
+    """Crisp two-tier geometric conifer silhouette + sturdy trunk."""
+    cx = x + 0.50 * s
+    crown = [
+        (cx, y + 0.11 * s),
+        (cx + 0.25 * s, y + 0.44 * s),
+        (cx + 0.13 * s, y + 0.44 * s),
+        (cx + 0.34 * s, y + 0.74 * s),
+        (cx - 0.34 * s, y + 0.74 * s),
+        (cx - 0.13 * s, y + 0.44 * s),
+        (cx - 0.25 * s, y + 0.44 * s),
+    ]
+    pts = " ".join(f"{px:.2f},{py:.2f}" for px, py in crown)
+    tw = 0.15 * s
+    th = 0.16 * s
+    tx = cx - tw / 2.0
+    ty = y + 0.73 * s
+    return (
+        f'<polygon points="{pts}" fill="{fg}"/>'
+        f'<rect x="{tx:.2f}" y="{ty:.2f}" width="{tw:.2f}" height="{th:.2f}" fill="{fg}"/>'
+    )
+
+
+def _aframe_tent_svg(x: float, y: float, s: float, fg: str = "#000000") -> str:
+    """Crisp geometric A-frame tent silhouette with peaked doorway cutout & base line."""
+    cx = x + 0.50 * s
+    top_y = y + 0.18 * s
+    bot_y = y + 0.84 * s
+    outer = f"{cx:.2f},{top_y:.2f} {cx + 0.36 * s:.2f},{bot_y:.2f} {cx - 0.36 * s:.2f},{bot_y:.2f}"
+    door = f"{cx:.2f},{y + 0.48 * s:.2f} {cx + 0.145 * s:.2f},{bot_y:.2f} {cx - 0.145 * s:.2f},{bot_y:.2f}"
+    # Subtle crossed ridge-pole tips above the apex for instant tent recognition!
+    pole_sw = max(1.1, s * 0.055)
+    return (
+        f'<line x1="{cx - 0.08 * s:.2f}" y1="{y + 0.10 * s:.2f}" x2="{cx + 0.08 * s:.2f}" y2="{y + 0.24 * s:.2f}" stroke="{fg}" stroke-width="{pole_sw:.2f}" stroke-linecap="round"/>'
+        f'<line x1="{cx + 0.08 * s:.2f}" y1="{y + 0.10 * s:.2f}" x2="{cx - 0.08 * s:.2f}" y2="{y + 0.24 * s:.2f}" stroke="{fg}" stroke-width="{pole_sw:.2f}" stroke-linecap="round"/>'
+        f'<polygon points="{outer}" fill="{fg}"/>'
+        f'<polygon points="{door}" fill="#FFFFFF"/>'
+        f'<line x1="{cx - 0.39 * s:.2f}" y1="{bot_y:.2f}" x2="{cx + 0.39 * s:.2f}" y2="{bot_y:.2f}" stroke="{fg}" stroke-width="{pole_sw:.2f}" stroke-linecap="round"/>'
+    )
+
+
+def render_tents_svg(
+    puzzle: dict,
+    out_path: Path,
+    show_solution: bool = False,
+    partial_tents: Optional[list[tuple[int, int]]] = None,
+    partial_grass: Optional[list[tuple[int, int]]] = None,
+    cell_px: float = 26.0,
+) -> Path:
+    """Crisp pure-vector SVG renderer for Tents & Trees (Zeltlager)."""
+    R, C = puzzle["rows"], puzzle["cols"]
+    trees = puzzle["trees"]
+    row_clues = puzzle["row_clues"]
+    col_clues = puzzle["col_clues"]
+    sol = puzzle["solution_grid"]
+
+    clue_left = cell_px * 0.90
+    clue_top = cell_px * 0.90
+    pad = cell_px * 0.18
+    gx = pad + clue_left
+    gy = pad + clue_top
+    gw = C * cell_px
+    gh = R * cell_px
+    w = gx + gw + pad
+    h = gy + gh + pad
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.1f} {h:.1f}" width="{w:.1f}" height="{h:.1f}">'
+    ]
+    parts.append(f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" fill="#FFFFFF"/>')
+
+    # Internal gridlines
+    for r in range(1, R):
+        y = gy + r * cell_px
+        parts.append(
+            f'<line x1="{gx:.1f}" y1="{y:.1f}" x2="{gx + gw:.1f}" y2="{y:.1f}" stroke="#606060" stroke-width="0.65"/>'
+        )
+    for c in range(1, C):
+        x = gx + c * cell_px
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{gy:.1f}" x2="{x:.1f}" y2="{gy + gh:.1f}" stroke="#606060" stroke-width="0.65"/>'
+        )
+
+    # Bold outer grid border
+    parts.append(
+        f'<rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" fill="none" stroke="#000000" stroke-width="1.95"/>'
+    )
+
+    # Bold exterior row & column tent counts
+    fs = cell_px * 0.54
+    for r in range(R):
+        cy = gy + (r + 0.5) * cell_px + fs * 0.35
+        tx = gx - clue_left * 0.48
+        parts.append(
+            f'<text x="{tx:.1f}" y="{cy:.1f}" text-anchor="middle" '
+            f'font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-weight="700" '
+            f'font-size="{fs:.1f}" fill="#000000">{row_clues[r]}</text>'
+        )
+    for c in range(C):
+        cx = gx + (c + 0.5) * cell_px
+        ty = gy - clue_top * 0.44 + fs * 0.35
+        parts.append(
+            f'<text x="{cx:.1f}" y="{ty:.1f}" text-anchor="middle" '
+            f'font-family="IBM Plex Sans, DejaVu Sans, sans-serif" font-weight="700" '
+            f'font-size="{fs:.1f}" fill="#000000">{col_clues[c]}</text>'
+        )
+
+    # Tutorial grass marks (light X)
+    if not show_solution and partial_grass:
+        xr = cell_px * 0.16
+        for r, c in partial_grass:
+            mx = gx + (c + 0.5) * cell_px
+            my = gy + (r + 0.5) * cell_px
+            parts.append(
+                f'<line x1="{mx-xr:.1f}" y1="{my-xr:.1f}" x2="{mx+xr:.1f}" y2="{my+xr:.1f}" stroke="#666666" stroke-width="1.1"/>'
+                f'<line x1="{mx+xr:.1f}" y1="{my-xr:.1f}" x2="{mx-xr:.1f}" y2="{my+xr:.1f}" stroke="#666666" stroke-width="1.1"/>'
+            )
+
+    # Crisp conifer trees
+    for r, c in trees:
+        parts.append(_conifer_tree_svg(gx + c * cell_px, gy + r * cell_px, cell_px, fg="#000000"))
+
+    # Crisp geometric A-frame tents (solution or tutorial partial)
+    tents_to_draw = (
+        [(r, c) for r in range(R) for c in range(C) if sol[r][c] == 1]
+        if show_solution
+        else (partial_tents or [])
+    )
+    for r, c in tents_to_draw:
+        parts.append(_aframe_tent_svg(gx + c * cell_px, gy + r * cell_px, cell_px, fg="#000000"))
+
+    parts.append("</svg>")
+    out_path.write_text("".join(parts), encoding="utf-8")
+    return out_path
+
+
 def _difficulty_pips(tier: int) -> str:
     return "● " * tier + "○ " * (3 - tier)
 
@@ -478,6 +882,20 @@ def _prepare_assets(volume: dict, cache_dir: Path) -> dict[str, Path]:
             ink_color=cover_ink,
             tint_color="#E5DEC9",
             cell_px=24.0,
+        )
+    elif "star_battle" in families:
+        # Iconic 2-star 9x9 Star Battle specimen plate in Deep Burgundy Oxblood on Warm Cream!
+        cover_p = next(
+            (p for p in volume["puzzles"] if p["family"] == "star_battle" and p.get("stars", 1) == 2),
+            next(p for p in volume["puzzles"] if p["family"] == "star_battle"),
+        )
+        paths["cover_specimen"] = render_star_battle_svg(
+            cover_p,
+            cache_dir / "cover_specimen.svg",
+            show_solution=True,
+            editorial_plate=True,
+            ink_color=cover_ink,
+            cell_px=32.0,
         )
     else:
         cover_p = next(p for p in volume["puzzles"] if p["family"] == "loop" and p["tier"] == 2)
@@ -527,6 +945,54 @@ def _prepare_assets(volume: dict, cache_dir: Path) -> dict[str, Path]:
         )
         paths["tut_nono_2"] = render_nonogram_svg(tn, cache_dir / "tut_nono_2.svg", show_solution=True, show_clues=True, cell_px=26.0)
 
+    if "skyscrapers" in volume["tutorials"]:
+        ts = volume["tutorials"]["skyscrapers"]
+        paths["tut_sky_0"] = render_skyscrapers_svg(ts, cache_dir / "tut_sky_0.svg", show_solution=False, cell_px=30.0)
+        pcells: list[tuple[int, int, int]] = []
+        for h in ts["hints"]:
+            for item in h.get("cells_set", []):
+                pcells.append((item[0], item[1], item[2]))
+            if len(pcells) >= 6:
+                break
+        paths["tut_sky_1"] = render_skyscrapers_svg(
+            ts, cache_dir / "tut_sky_1.svg", show_solution=False, partial_cells=pcells[:6], cell_px=30.0
+        )
+        paths["tut_sky_2"] = render_skyscrapers_svg(ts, cache_dir / "tut_sky_2.svg", show_solution=True, cell_px=30.0)
+
+    if "star_battle" in volume["tutorials"]:
+        tsb = volume["tutorials"]["star_battle"]
+        paths["tut_sb_0"] = render_star_battle_svg(tsb, cache_dir / "tut_sb_0.svg", show_solution=False, cell_px=28.0)
+        pstars: list[tuple[int, int]] = []
+        pemp: list[tuple[int, int]] = []
+        for h in tsb["hints"]:
+            pstars.extend((x[0], x[1]) for x in h.get("stars", []))
+            pemp.extend((x[0], x[1]) for x in h.get("empties", []))
+            if len(pstars) >= 2 and len(pemp) >= 8:
+                break
+        star_set = set(pstars)
+        pemp_clean = [e for e in dict.fromkeys(pemp) if e not in star_set]
+        paths["tut_sb_1"] = render_star_battle_svg(
+            tsb, cache_dir / "tut_sb_1.svg", show_solution=False, partial_stars=pstars, partial_empty=pemp_clean, cell_px=28.0
+        )
+        paths["tut_sb_2"] = render_star_battle_svg(tsb, cache_dir / "tut_sb_2.svg", show_solution=True, cell_px=28.0)
+
+    if "tents" in volume["tutorials"]:
+        tt = volume["tutorials"]["tents"]
+        paths["tut_tents_0"] = render_tents_svg(tt, cache_dir / "tut_tents_0.svg", show_solution=False, cell_px=26.0)
+        ptents: list[tuple[int, int]] = []
+        pgrass: list[tuple[int, int]] = []
+        for h in tt["hints"]:
+            ptents.extend((x[0], x[1]) for x in h.get("tents", []))
+            pgrass.extend((x[0], x[1]) for x in h.get("grass", []))
+            if len(ptents) >= 3:
+                break
+        tent_set = set(ptents)
+        pgrass_clean = [g for g in dict.fromkeys(pgrass) if g not in tent_set]
+        paths["tut_tents_1"] = render_tents_svg(
+            tt, cache_dir / "tut_tents_1.svg", show_solution=False, partial_tents=ptents, partial_grass=pgrass_clean, cell_px=26.0
+        )
+        paths["tut_tents_2"] = render_tents_svg(tt, cache_dir / "tut_tents_2.svg", show_solution=True, cell_px=26.0)
+
     for p in volume["puzzles"]:
         pid = p["id"]
         if p["family"] == "loop":
@@ -540,6 +1006,21 @@ def _prepare_assets(volume: dict, cache_dir: Path) -> dict[str, Path]:
             cpx_a = 18.0 if p["rows"] <= 10 else (14.0 if p["rows"] <= 15 else 11.5)
             paths[f"{pid}_q"] = render_nonogram_svg(p, cache_dir / f"{pid}_q.svg", show_solution=False, show_clues=True, cell_px=cpx_q)
             paths[f"{pid}_a"] = render_nonogram_svg(p, cache_dir / f"{pid}_a.svg", show_solution=True, show_clues=False, cell_px=cpx_a)
+        elif p["family"] == "skyscrapers":
+            cpx_q = 34.0 if p["rows"] <= 5 else 30.0
+            cpx_a = 22.0 if p["rows"] <= 5 else 19.0
+            paths[f"{pid}_q"] = render_skyscrapers_svg(p, cache_dir / f"{pid}_q.svg", show_solution=False, cell_px=cpx_q)
+            paths[f"{pid}_a"] = render_skyscrapers_svg(p, cache_dir / f"{pid}_a.svg", show_solution=True, cell_px=cpx_a)
+        elif p["family"] == "star_battle":
+            cpx_q = 32.0 if p["rows"] <= 7 else 26.0
+            cpx_a = 21.0 if p["rows"] <= 7 else 17.5
+            paths[f"{pid}_q"] = render_star_battle_svg(p, cache_dir / f"{pid}_q.svg", show_solution=False, cell_px=cpx_q)
+            paths[f"{pid}_a"] = render_star_battle_svg(p, cache_dir / f"{pid}_a.svg", show_solution=True, cell_px=cpx_a)
+        elif p["family"] == "tents":
+            cpx_q = 28.0 if p["rows"] <= 8 else 24.0
+            cpx_a = 19.0 if p["rows"] <= 8 else 16.0
+            paths[f"{pid}_q"] = render_tents_svg(p, cache_dir / f"{pid}_q.svg", show_solution=False, cell_px=cpx_q)
+            paths[f"{pid}_a"] = render_tents_svg(p, cache_dir / f"{pid}_a.svg", show_solution=True, cell_px=cpx_a)
 
     return paths
 
@@ -563,13 +1044,21 @@ def _build_kdp_interior_typ(volume: dict, lang: str, assets: dict[str, Path], ty
         "loop": ("Rundweg", "Loop Logic"),
         "bridges": ("Brückenrätsel", "Bridges Logic"),
         "nonogram": ("Nonogramm", "Nonogram"),
+        "skyscrapers": ("Hochhäuser", "Skyscrapers"),
+        "star_battle": ("Sternenschlacht", "Star Battle"),
+        "tents": ("Zeltlager", "Tents & Trees"),
     }
     lbl_nr = "Nr." if is_de else "No."
     lbl_tier = {1: ("Einstieg", "Foundation"), 2: ("Fordernd", "Challenging"), 3: ("Experte", "Expert")}
 
     rel = lambda p: p.relative_to(typ_path.parent).as_posix()
 
-    title_emblem = assets["tut_nono_2"] if "tut_nono_2" in assets else assets["tut_loop_2"]
+    if "tut_nono_2" in assets:
+        title_emblem = assets["tut_nono_2"]
+    elif "tut_sb_2" in assets:
+        title_emblem = assets["tut_sb_2"]
+    else:
+        title_emblem = assets["tut_loop_2"]
     title_emblem_w = "2.9in" if is_large else "2.1in"
     base_fs = "10.2pt" if is_large else "9.5pt"
 
@@ -911,6 +1400,174 @@ def _build_kdp_interior_typ(volume: dict, lang: str, assets: dict[str, Path], ty
 ]
 """)
 
+    if "skyscrapers" in volume["tutorials"]:
+        ts = volume["tutorials"]["skyscrapers"]
+        lbl_sky_name = lbl_family["skyscrapers"][0 if is_de else 1]
+        sky_rules = (
+            """
+- Tragen Sie in jede Zeile und jede Spalte jede Hochhaus-Höhe von *1 bis N* genau einmal ein (lateinisches Quadrat).
+- Die fett gedruckten *Randzahlen* geben an, wie viele Hochhäuser von dieser Blickrichtung aus *sichtbar* sind. Höhere Gebäude verdecken alle kleineren dahinter.
+- Fehlt eine Randzahl, ist die Anzahl der sichtbaren Gebäude von dieser Seite nicht vorgegeben.
+- *Einstiegstipp:* Eine *1* am Rand erzwingt das höchste Gebäude (*N*) direkt dahinter. Eine *N* am Rand ordnet alle Gebäude aufsteigend (1, 2, …, N). Eine *2* schließt *N* auf dem ersten Feld aus!
+"""
+            if is_de
+            else """
+- Fill every row and column with the tower heights *1 through N*, using each height exactly once per row and column (Latin square).
+- Each bold *exterior clue* tells you how many towers are *visible* when looking into the grid from that direction—taller towers block all shorter towers behind them.
+- Blank exterior edges impose no visibility restriction from that side.
+- *Where to Start:* A clue of *1* immediately places the tallest tower (*N*) on the nearest cell. A clue of *N* forces the full ascending sequence (1, 2, …, N). A clue of *2* forbids *N* at the edge!
+"""
+        )
+        ts_h1 = ts["hints"][0]["de" if is_de else "en"] if ts["hints"] else ""
+        lines.append(f"""
+#pagebreak()
+#text(font: "IBM Plex Sans", size: 8pt, tracking: 1.6pt, fill: luma(80))[{"ANLEITUNG I" if is_de else "TUTORIAL I"}]
+#v(3pt)
+#text(font: "IBM Plex Serif", size: 17pt, weight: "bold")[{_esc(lbl_sky_name)} — {"Regeln & Beispiel" if is_de else "Rules & Worked Example"}]
+#v(5pt)
+#line(length: 100%, stroke: 0.9pt + black)
+#v(9pt)
+{sky_rules}
+#v(12pt)
+#text(font: "IBM Plex Serif", size: 10pt, weight: "semibold")[{"Schritt-für-Schritt-Beispiel (4×4)" if is_de else "Step-by-Step Worked Example (4×4)"}]
+#v(8pt)
+#grid(
+  columns: (1fr, 1fr, 1fr),
+  gutter: 10pt,
+  align(center)[
+    #image("{rel(assets['tut_sky_0'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[1\\. {"Ausgangsgitter" if is_de else "Start Grid"}]
+  ],
+  align(center)[
+    #image("{rel(assets['tut_sky_1'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[2\\. {"Erste Deduktionen" if is_de else "Key Deductions"}]
+  ],
+  align(center)[
+    #image("{rel(assets['tut_sky_2'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[3\\. {"Eindeutige Lösung" if is_de else "Unique Solution"}]
+  ],
+)
+#v(12pt)
+#box(stroke: (left: 1.4pt + black), inset: (left: 10pt, y: 5pt), width: 100%)[
+  #text(size: 8.3pt)[*{"Erster Schritt:" if is_de else "First Logical Step:"}* {_esc(ts_h1)}]
+]
+""")
+
+    if "star_battle" in volume["tutorials"]:
+        tsb = volume["tutorials"]["star_battle"]
+        lbl_sb_name = lbl_family["star_battle"][0 if is_de else 1]
+        sb_rules = (
+            """
+- Platzieren Sie in *jeder Zeile*, *jeder Spalte* und *jedem fett umrandeten Gebiet* genau die vorgegebene Anzahl Sterne (*1 Stern* bei 7×7, *2 Sterne* bei 9×9).
+- *Abstandsregel:* Sterne dürfen einander *niemals berühren* – weder waagerecht noch senkrecht noch diagonal (8er-Nachbarschaft ausgeschlossen).
+- Markieren Sie sicher leere Felder am besten mit einem kleinen Punkt oder *×*.
+- *Einstiegstipp:* Beginnen Sie mit kleinen, schmalen Gebieten sowie 2×2-Blöcken (in jedem 2×2-Quadrat liegt höchstens ein Stern). Liegen alle offenen Felder eines Gebiets in derselben Zeile, sperren sie den Rest dieser Zeile!
+"""
+            if is_de
+            else """
+- Place the exact required number of stars (*1 Star* on 7×7 grids, *2 Stars* on 9×9 grids) in *every row*, *every column*, and *every bold-bordered irregular region*.
+- *No-Touch Rule:* Stars may *never touch each other* horizontally, vertically, or diagonally (all 8 surrounding neighbors must stay empty).
+- Mark proven empty squares lightly with a dot or *×* as you reason.
+- *Where to Start:* Scan compact regions first and use 2×2 blocks (any 2×2 square holds at most one star). When a region's open cells all lie in one row or column, they lock out other cells in that line!
+"""
+        )
+        tsb_h1 = tsb["hints"][0]["de" if is_de else "en"] if tsb["hints"] else ""
+        lines.append(f"""
+#pagebreak()
+#text(font: "IBM Plex Sans", size: 8pt, tracking: 1.6pt, fill: luma(80))[{"ANLEITUNG II" if is_de else "TUTORIAL II"}]
+#v(3pt)
+#text(font: "IBM Plex Serif", size: 17pt, weight: "bold")[{_esc(lbl_sb_name)} — {"Regeln & Beispiel" if is_de else "Rules & Worked Example"}]
+#v(5pt)
+#line(length: 100%, stroke: 0.9pt + black)
+#v(9pt)
+{sb_rules}
+#v(12pt)
+#text(font: "IBM Plex Serif", size: 10pt, weight: "semibold")[{"Schritt-für-Schritt-Beispiel (6×6 · 1 Stern)" if is_de else "Step-by-Step Worked Example (6×6 · 1-Star)"}]
+#v(8pt)
+#grid(
+  columns: (1fr, 1fr, 1fr),
+  gutter: 10pt,
+  align(center)[
+    #image("{rel(assets['tut_sb_0'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[1\\. {"Ausgangsgitter" if is_de else "Start Regions"}]
+  ],
+  align(center)[
+    #image("{rel(assets['tut_sb_1'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[2\\. {"Erste Deduktionen" if is_de else "Key Deductions"}]
+  ],
+  align(center)[
+    #image("{rel(assets['tut_sb_2'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[3\\. {"Eindeutige Lösung" if is_de else "Unique Solution"}]
+  ],
+)
+#v(12pt)
+#box(stroke: (left: 1.4pt + black), inset: (left: 10pt, y: 5pt), width: 100%)[
+  #text(size: 8.3pt)[*{"Erster Schritt:" if is_de else "First Logical Step:"}* {_esc(tsb_h1)}]
+]
+""")
+
+    if "tents" in volume["tutorials"]:
+        tt = volume["tutorials"]["tents"]
+        lbl_tt_name = lbl_family["tents"][0 if is_de else 1]
+        tt_rules = (
+            """
+- Stellen Sie neben jedem Baum genau *ein Zelt* auf ein waagerecht oder senkrecht angrenzendes leeres Feld, sodass eine *exakte 1-zu-1-Zuordnung* zwischen allen Bäumen und Zelten entsteht.
+- *Abstandsregel:* Zelte dürfen einander *niemals berühren* – auch nicht diagonal über Ecke.
+- Die Zahlen links neben jeder Zeile und über jeder Spalte nennen die *genaue Anzahl der Zelte* in dieser Linie.
+- *Einstiegstipp:* Streichen Sie zuerst alle 0-Zeilen und 0-Spalten sowie Felder ohne angrenzenden Baum ab. Hat ein Baum nur noch einen freien Nachbarplatz, steht dort zwingend sein Zelt!
+"""
+            if is_de
+            else """
+- Pitch exactly *one tent* orthogonally adjacent (up, down, left, or right) to each tree, forming an *exact 1-to-1 pairing* between all trees and tents.
+- *No-Touch Rule:* Tents may *never touch each other* horizontally, vertically, or diagonally.
+- The bold numbers to the left of each row and above each column give the *exact tent count* in that line.
+- *Where to Start:* Cross out every 0-row, 0-column, and cell not orthogonally next to a tree. Whenever a tree has only one remaining adjacent space, its tent is forced!
+"""
+        )
+        tt_h1 = tt["hints"][0]["de" if is_de else "en"] if tt["hints"] else ""
+        lines.append(f"""
+#pagebreak()
+#text(font: "IBM Plex Sans", size: 8pt, tracking: 1.6pt, fill: luma(80))[{"ANLEITUNG III" if is_de else "TUTORIAL III"}]
+#v(3pt)
+#text(font: "IBM Plex Serif", size: 17pt, weight: "bold")[{_esc(lbl_tt_name)} — {"Regeln & Beispiel" if is_de else "Rules & Worked Example"}]
+#v(5pt)
+#line(length: 100%, stroke: 0.9pt + black)
+#v(9pt)
+{tt_rules}
+#v(12pt)
+#text(font: "IBM Plex Serif", size: 10pt, weight: "semibold")[{"Schritt-für-Schritt-Beispiel (6×6)" if is_de else "Step-by-Step Worked Example (6×6)"}]
+#v(8pt)
+#grid(
+  columns: (1fr, 1fr, 1fr),
+  gutter: 10pt,
+  align(center)[
+    #image("{rel(assets['tut_tents_0'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[1\\. {"Ausgangswald" if is_de else "Start Grid"}]
+  ],
+  align(center)[
+    #image("{rel(assets['tut_tents_1'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[2\\. {"Erste Deduktionen" if is_de else "Key Deductions"}]
+  ],
+  align(center)[
+    #image("{rel(assets['tut_tents_2'])}", width: 100%)
+    #v(4pt)
+    #text(font: "IBM Plex Serif", size: 8pt, style: "italic")[3\\. {"Eindeutige Lösung" if is_de else "Unique Solution"}]
+  ],
+)
+#v(12pt)
+#box(stroke: (left: 1.4pt + black), inset: (left: 10pt, y: 5pt), width: 100%)[
+  #text(size: 8.3pt)[*{"Erster Schritt:" if is_de else "First Logical Step:"}* {_esc(tt_h1)}]
+]
+""")
+
     # --- PUZZLE SECTIONS ---
     puzzles_by_sec: dict[str, list[dict]] = {}
     for p in volume["puzzles"]:
@@ -922,6 +1579,14 @@ def _build_kdp_interior_typ(volume: dict, lang: str, assets: dict[str, Path], ty
         t_pair = lbl_tier[int(sec["tier"])]
         t_lbl = t_pair[0] if is_de else t_pair[1]
         fam_lbl = lbl_family[sec["family"]][0 if is_de else 1]
+        extra_meta = ""
+        if sec["family"] == "star_battle":
+            k_stars = int(sec.get("stars", 1))
+            extra_meta = (
+                f" · {k_stars} {'Stern' if k_stars == 1 else 'Sterne'}"
+                if is_de
+                else f" · {k_stars}-Star"
+            )
 
         # Refined European book chapter divider page
         lines.append(f"""
@@ -935,7 +1600,7 @@ def _build_kdp_interior_typ(volume: dict, lang: str, assets: dict[str, Path], ty
   #text(font: "IBM Plex Serif", size: {"23pt" if is_large else "19pt"}, weight: "bold")[{_esc(sec_lbl)}]
   #v(12pt)
   #text(font: "IBM Plex Serif", size: {"10.5pt" if is_large else "9.5pt"}, style: "italic", fill: luma(70))[
-    {len(sec_puzzles)} {"Aufgaben" if is_de else "Puzzles"} · {sec['rows']}×{sec['cols']} · {_difficulty_pips(int(sec['tier']))}
+    {len(sec_puzzles)} {"Aufgaben" if is_de else "Puzzles"} · {sec['rows']}×{sec['cols']}{extra_meta} · {_difficulty_pips(int(sec['tier']))}
   ]
 ]
 """)
@@ -976,7 +1641,7 @@ def _build_kdp_interior_typ(volume: dict, lang: str, assets: dict[str, Path], ty
 ]
 """)
         else:
-            # 2 spacious puzzles stacked per 6x9" page (Vol. I Loop & Bridges)
+            # 2 spacious puzzles stacked per 6x9" page (Vol. I Loop/Bridges & Vol. III Pure Deduction)
             for i in range(0, len(sec_puzzles), 2):
                 pair = sec_puzzles[i : i + 2]
                 lines.append("#pagebreak()")
@@ -984,12 +1649,13 @@ def _build_kdp_interior_typ(volume: dict, lang: str, assets: dict[str, Path], ty
                     pid = p["id"]
                     num = p["number"]
                     img_w = "2.95in" if p["rows"] <= 8 else "3.15in"
+                    p_sub = f"{fam_lbl} · {p['rows']}×{p['cols']}{extra_meta} · {t_lbl}"
                     lines.append(f"""
 #block(width: 100%)[
   #grid(
     columns: (auto, 1fr, auto),
     text(font: "IBM Plex Serif", size: 10.5pt, weight: "bold")[{lbl_nr} {num:03d}],
-    align(center)[#text(font: "IBM Plex Serif", size: 8.5pt, style: "italic", fill: luma(85))[{_esc(fam_lbl)} · {p['rows']}×{p['cols']} · {_esc(t_lbl)}]],
+    align(center)[#text(font: "IBM Plex Serif", size: 8.5pt, style: "italic", fill: luma(85))[{_esc(p_sub)}]],
     text(size: 8.5pt)[{_difficulty_pips(p['tier'])}],
   )
   #v(3pt)
@@ -1308,6 +1974,13 @@ def _build_eink_typ(
                 next(p for p in volume["puzzles"] if p["tier"] == 2 and p.get("motif_id") != "t2_01_bonsai"),
                 next(p for p in volume["puzzles"] if p["tier"] == 3),
             ]
+        elif "skyscrapers" in families:
+            puzzles = [
+                next(p for p in volume["puzzles"] if p["family"] == "skyscrapers" and p["tier"] == 2),
+                next(p for p in volume["puzzles"] if p["family"] == "star_battle" and p.get("stars", 1) == 1),
+                next(p for p in volume["puzzles"] if p["family"] == "star_battle" and p.get("stars", 1) == 2),
+                next(p for p in volume["puzzles"] if p["family"] == "tents" and p["tier"] == 2),
+            ]
         else:
             puzzles = [
                 next(p for p in volume["puzzles"] if p["family"] == "loop" and p["tier"] == 1),
@@ -1327,18 +2000,24 @@ def _build_eink_typ(
     btn_next = "NÄCHSTE →" if is_de else "NEXT →"
 
     def _fam_short(f: str) -> str:
-        if f == "nonogram":
-            return "Nonogramm" if is_de else "Nonogram"
-        if f == "loop":
-            return "Rundweg" if is_de else "Loop"
-        return "Brücken" if is_de else "Bridges"
+        return {
+            "nonogram": "Nonogramm" if is_de else "Nonogram",
+            "loop": "Rundweg" if is_de else "Loop",
+            "bridges": "Brücken" if is_de else "Bridges",
+            "skyscrapers": "Hochhäuser" if is_de else "Skyscrapers",
+            "star_battle": "Sterne" if is_de else "Star Battle",
+            "tents": "Zeltlager" if is_de else "Tents",
+        }.get(f, f)
 
     def _fam_long(f: str) -> str:
-        if f == "nonogram":
-            return "Nonogramm" if is_de else "Nonogram"
-        if f == "loop":
-            return "Rundweg" if is_de else "Loop Logic"
-        return "Brückenrätsel" if is_de else "Bridges Logic"
+        return {
+            "nonogram": "Nonogramm" if is_de else "Nonogram",
+            "loop": "Rundweg" if is_de else "Loop Logic",
+            "bridges": "Brückenrätsel" if is_de else "Bridges Logic",
+            "skyscrapers": "Hochhäuser" if is_de else "Skyscrapers",
+            "star_battle": "Sternenschlacht" if is_de else "Star Battle",
+            "tents": "Zeltlager" if is_de else "Tents & Trees",
+        }.get(f, f)
 
     lines: list[str] = []
     lines.append(f"""
@@ -1363,7 +2042,8 @@ def _build_eink_typ(
         idx_buttons = []
         for p in puzzles:
             fam = _fam_short(p["family"])
-            idx_buttons.append(f'navbtn(<p_{p["id"]}>, "{lbl_nr} {p["number"]:03d} · {fam} ({p["rows"]}×{p["cols"]})")')
+            star_tag = f" {p['stars']}★" if p["family"] == "star_battle" else ""
+            idx_buttons.append(f'navbtn(<p_{p["id"]}>, "{lbl_nr} {p["number"]:03d} · {fam}{star_tag} ({p["rows"]}×{p["cols"]})")')
         lines.append(f"""
 <toc>
 #v(6mm)
@@ -1437,6 +2117,10 @@ def _build_eink_typ(
     for idx, p in enumerate(puzzles):
         pid = p["id"]
         fam = _fam_long(p["family"])
+        star_meta = ""
+        if p["family"] == "star_battle":
+            ks = int(p.get("stars", 1))
+            star_meta = f" · {ks} {'Stern' if ks == 1 else 'Sterne'}" if is_de else f" · {ks}-Star"
         prev_lbl = f"<p_{puzzles[idx-1]['id']}>" if idx > 0 else "<toc>"
         next_lbl = f"<p_{puzzles[idx+1]['id']}>" if idx + 1 < len(puzzles) else f"<a_{pid}>"
         q_w = "132mm" if p["family"] == "nonogram" else "126mm"
@@ -1448,7 +2132,7 @@ def _build_eink_typ(
   columns: (auto, 1fr, auto),
   align: horizon,
   navbtn(<toc>, "{btn_idx}"),
-  align(center)[#text(font: "IBM Plex Serif", size: 10.5pt, weight: "bold")[{lbl_nr} {p['number']:03d} · {_esc(fam)} · {p['rows']}×{p['cols']}]],
+  align(center)[#text(font: "IBM Plex Serif", size: 10.5pt, weight: "bold")[{lbl_nr} {p['number']:03d} · {_esc(fam)} · {p['rows']}×{p['cols']}{star_meta}]],
   navbtn(<a_{pid}>, "{btn_sol}", dark: true),
 )
 #v(6pt)

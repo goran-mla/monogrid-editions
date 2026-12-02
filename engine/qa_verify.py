@@ -22,6 +22,14 @@ from pathlib import Path
 import pymupdf as fitz  # PyMuPDF
 
 from engine.bridges_engine import BridgesGraph, BridgesHumanSolver
+from engine.deduction_engines import (
+    SkyscrapersHumanSolver,
+    StarBattleHumanSolver,
+    TentsHumanSolver,
+    verify_skyscrapers_unique,
+    verify_star_battle_unique_sat,
+    verify_tents_unique_sat,
+)
 from engine.ip_linter import lint_text
 from engine.loop_engine import LoopGrid, LoopHumanSolver, ON
 from engine.nonogram_engine import (
@@ -43,6 +51,9 @@ def verify_math(volume: dict) -> list[str]:
     seen_nono_de: set[str] = set()
     seen_nono_en: set[str] = set()
     seen_nono_grids: set[tuple[tuple[int, ...], ...]] = set()
+    seen_sky_keys: set[str] = set()
+    seen_sb_keys: set[str] = set()
+    seen_tents_keys: set[str] = set()
     min_cell_mm = 999.0
 
     for p in puzzles:
@@ -118,9 +129,56 @@ def verify_math(volume: dict) -> list[str]:
             min_cell_mm = min(min_cell_mm, cell_mm)
             if cell_mm < 5.5:
                 errors.append(f"Large-print QA fail: Nonogram {pid} cell size {cell_mm:.2f}mm < 5.5mm")
+        elif p["family"] == "skyscrapers":
+            n = p["rows"]
+            sol = p["solution_grid"]
+            skey = json.dumps({"c": p["clues"], "s": sol}, sort_keys=True)
+            if skey in seen_sky_keys:
+                errors.append(f"Math QA fail: Duplicate Skyscrapers puzzle on {pid}")
+            seen_sky_keys.add(skey)
+            solver = SkyscrapersHumanSolver(n, p["clues"])
+            solved, board, _, _ = solver.solve(record_hints=False)
+            if not solved or board != sol:
+                errors.append(f"Math QA fail: Skyscrapers {pid} not 100% human-solvable")
+                continue
+            if not verify_skyscrapers_unique(n, p["clues"], sol):
+                errors.append(f"Math QA fail: Skyscrapers {pid} failed Glucose3 SAT uniqueness")
+        elif p["family"] == "star_battle":
+            n = p["rows"]
+            stars = int(p["stars"])
+            sol = p["solution_grid"]
+            sbkey = json.dumps({"r": p["regions"], "k": stars}, sort_keys=True)
+            if sbkey in seen_sb_keys:
+                errors.append(f"Math QA fail: Duplicate Star Battle puzzle on {pid}")
+            seen_sb_keys.add(sbkey)
+            solver = StarBattleHumanSolver(n, stars, p["regions"])
+            solved, board, _, _ = solver.solve(record_hints=False)
+            if not solved or board != sol:
+                errors.append(f"Math QA fail: Star Battle {pid} not 100% human-solvable")
+                continue
+            if not verify_star_battle_unique_sat(n, stars, p["regions"], sol):
+                errors.append(f"Math QA fail: Star Battle {pid} failed Glucose3 SAT uniqueness")
+        elif p["family"] == "tents":
+            R, C = p["rows"], p["cols"]
+            sol = p["solution_grid"]
+            tkey = json.dumps({"t": p["trees"], "rc": p["row_clues"], "cc": p["col_clues"]}, sort_keys=True)
+            if tkey in seen_tents_keys:
+                errors.append(f"Math QA fail: Duplicate Tents & Trees puzzle on {pid}")
+            seen_tents_keys.add(tkey)
+            solver = TentsHumanSolver(R, C, p["trees"], p["row_clues"], p["col_clues"])
+            solved, board, _, _ = solver.solve(record_hints=False)
+            if not solved or board != sol:
+                errors.append(f"Math QA fail: Tents & Trees {pid} not 100% human-solvable")
+                continue
+            if not verify_tents_unique_sat(R, C, p["trees"], p["row_clues"], p["col_clues"], sol):
+                errors.append(f"Math QA fail: Tents & Trees {pid} failed Glucose3 SAT uniqueness")
 
     if min_cell_mm < 999.0:
         print(f"  [NONOGRAM QA OK] Verified {len(seen_nono_grids)} unique motifs | min cell size = {min_cell_mm:.2f} mm (>= 5.5 mm)")
+    if seen_sky_keys or seen_sb_keys or seen_tents_keys:
+        print(
+            f"  [PURE DEDUCTION QA OK] Skyscrapers={len(seen_sky_keys)} | Star Battle={len(seen_sb_keys)} | Tents={len(seen_tents_keys)} (100% human-solvable & SAT-unique!)"
+        )
 
     return errors
 
@@ -131,6 +189,7 @@ def verify_pdfs(volume: dict, out_dir: Path, proofs_dir: Path) -> list[str]:
     spec = volume["spec"]
     families = {sec["family"] for sec in spec["sections"]}
     is_nonogram_vol = families == {"nonogram"}
+    is_deduction_mix = "skyscrapers" in families
     w_pt = float(spec["trim_in"]["width"]) * 72.0
     h_pt = float(spec["trim_in"]["height"]) * 72.0
     caliper = 0.0025 if spec["paper"] == "cream" else 0.002252
@@ -187,6 +246,28 @@ def verify_pdfs(volume: dict, out_dir: Path, proofs_dir: Path) -> list[str]:
                 else:
                     if 135 < pages:
                         doc[135].get_pixmap(dpi=150).save(str(proofs_dir / "en_p136_solutions_15x15.png"))
+            elif is_deduction_mix:
+                if lang == "de":
+                    # Layout: p1 title, p2 impressum, p3 toc, p4 sky tut, p5 sb tut, p6 tents tut,
+                    # p7 div1 (sky 5x5), p8 sky 5x5 (18 pp: p8..p25), p26 div2 (sky 6x6), p27 sky 6x6 (18 pp: p27..p44),
+                    # p45 div3 (sb 7x7), p46 sb 7x7 (15 pp: p46..p60), p61 div4 (sb 9x9), p62 sb 9x9 (18 pp: p62..p79),
+                    # p80 div5 (tents 8x8), p81 tents 8x8 (18 pp: p81..p98), p99 div6 (tents 10x10), p100 tents 10x10 (15 pp: p100..p114),
+                    # p115 solutions div, p116 sol sky, p128 sol sb, p139 sol tents
+                    for pno, tag in [
+                        (0, "de_p01_title"),
+                        (2, "de_p03_toc"),
+                        (3, "de_p04_skyscrapers_tutorial"),
+                        (4, "de_p05_starbattle_tutorial"),
+                        (5, "de_p06_tents_tutorial"),
+                        (7, "de_p08_skyscrapers_puzzles"),
+                        (61, "de_p62_starbattle_2star_puzzles"),
+                        (80, "de_p81_tents_puzzles"),
+                        (115, "de_p116_solutions_skyscrapers"),
+                        (127, "de_p128_solutions_starbattle"),
+                        (138, "de_p139_solutions_tents"),
+                    ]:
+                        if pno < pages:
+                            doc[pno].get_pixmap(dpi=150).save(str(proofs_dir / f"{tag}.png"))
             else:
                 if lang == "de":
                     for pno, tag in [

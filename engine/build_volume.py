@@ -19,15 +19,30 @@ from pathlib import Path
 import yaml
 
 from engine.bridges_engine import generate_bridges_puzzle
+from engine.deduction_engines import (
+    generate_skyscrapers_puzzle,
+    generate_star_battle_puzzle,
+    generate_tents_puzzle,
+)
 from engine.ip_linter import lint_mapping
 from engine.loop_engine import generate_loop_puzzle
 from engine.nonogram_engine import build_verified_nonogram
 from engine.nonogram_motifs import get_motifs_for_tier, get_tutorial_motif
 
 
-def _gen_one(task: tuple[str, int, int, int, int, int, int, str, int, int]) -> dict:
-    family, rows, cols, tier, seed, min_s, max_s, section_id, number, idx_in_sec = task
-    pid = f"{family[0].upper()}{number:03d}"
+_ID_PREFIX = {
+    "loop": "L",
+    "bridges": "B",
+    "nonogram": "N",
+    "skyscrapers": "SK",
+    "star_battle": "SB",
+    "tents": "TT",
+}
+
+
+def _gen_one(task: tuple[str, int, int, int, int, int, int, str, int, int, int]) -> dict:
+    family, rows, cols, tier, seed, min_s, max_s, section_id, number, idx_in_sec, stars = task
+    pid = f"{_ID_PREFIX.get(family, family[0].upper())}{number:03d}"
     if family == "loop":
         p = generate_loop_puzzle(rows, cols, tier, seed, min_score=min_s, max_score=max_s)
     elif family == "bridges":
@@ -47,6 +62,12 @@ def _gen_one(task: tuple[str, int, int, int, int, int, int, str, int, int]) -> d
             seed=seed,
             max_flips=8,
         )
+    elif family == "skyscrapers":
+        p = generate_skyscrapers_puzzle(rows, tier, seed, min_score=min_s, max_score=max_s)
+    elif family == "star_battle":
+        p = generate_star_battle_puzzle(rows, stars, tier, seed, min_score=min_s, max_score=max_s)
+    elif family == "tents":
+        p = generate_tents_puzzle(rows, cols, tier, seed, min_score=min_s, max_score=max_s)
     else:
         raise ValueError(f"Unknown puzzle family: {family}")
     return p.to_dict(puzzle_id=pid, number=number, section_id=section_id)
@@ -65,7 +86,7 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
         raise SystemExit(1)
 
     base_seed = int(spec["seed"])
-    tasks: list[tuple[str, int, int, int, int, int, int, str, int, int]] = []
+    tasks: list[tuple[str, int, int, int, int, int, int, str, int, int, int]] = []
     num = 1
     for sec_idx, sec in enumerate(spec["sections"]):
         for i in range(int(sec["count"])):
@@ -81,6 +102,7 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
                 sec["id"],
                 num,
                 i,
+                int(sec.get("stars", 1)),
             ))
             num += 1
 
@@ -120,6 +142,15 @@ def build_volume(spec_path: Path, publisher_path: Path, out_path: Path, workers:
             max_flips=4,
         )
         tutorials["nonogram"] = tut_nono.to_dict("TUT_N", 0, "tutorial_nonogram")
+    if "skyscrapers" in families:
+        tut_sky = generate_skyscrapers_puzzle(4, tier=1, seed=base_seed + 999004, min_score=8, max_score=100)
+        tutorials["skyscrapers"] = tut_sky.to_dict("TUT_SK", 0, "tutorial_skyscrapers")
+    if "star_battle" in families:
+        tut_sb = generate_star_battle_puzzle(6, stars=1, tier=1, seed=base_seed + 999005, min_score=8, max_score=120)
+        tutorials["star_battle"] = tut_sb.to_dict("TUT_SB", 0, "tutorial_star_battle")
+    if "tents" in families:
+        tut_tt = generate_tents_puzzle(6, 6, tier=1, seed=base_seed + 999006, min_score=8, max_score=120)
+        tutorials["tents"] = tut_tt.to_dict("TUT_TT", 0, "tutorial_tents")
 
     canonical_bytes = json.dumps(puzzles, sort_keys=True).encode("utf-8")
     edition_hash = hashlib.sha256(canonical_bytes).hexdigest()[:10].upper()
