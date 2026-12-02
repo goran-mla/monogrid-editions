@@ -1,0 +1,106 @@
+name: MonoGrid Autonomous Volume Builder & QA Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      volume_spec:
+        description: "Volume YAML spec path"
+        required: true
+        default: "config/volumes/vol01_loop_bridges.yaml"
+      release_tag:
+        description: "Optional GitHub Release tag (e.g. vol01-v1.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install IBM Plex fonts & Poppler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils fonts-ibm-plex
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Stage 1 — Generate 200 Solver-Verified & SAT-Proven Puzzles
+        run: |
+          python -m engine.build_volume \
+            --spec "${{ inputs.volume_spec }}" \
+            --publisher config/publisher.toml \
+            --out build/volume.json \
+            --workers 4
+
+      - name: Stage 2 — Single-Source Typst Render (KDP DE/EN + Covers + Hyperlinked E-Ink)
+        run: |
+          python -m engine.render_typst \
+            --volume build/volume.json \
+            --out-dir dist/release
+
+      - name: Stage 3 — Fail-Fast QA Gates (Math, IP Linter, KDP Geometry, E-Ink Hitboxes)
+        run: |
+          python -m engine.qa_verify \
+            --volume build/volume.json \
+            --out-dir dist/release \
+            --proofs-dir dist/release/proofs
+
+      - name: Stage 4 — Export Copy-Paste KDP & Polar.sh Metadata
+        run: |
+          PAGES_DE=$(pdfinfo dist/release/*_kdp_interior_de.pdf | awk '/Pages:/ {print $2}')
+          PAGES_EN=$(pdfinfo dist/release/*_kdp_interior_en.pdf | awk '/Pages:/ {print $2}')
+          python -m engine.export_metadata \
+            --volume build/volume.json \
+            --pages-de "$PAGES_DE" \
+            --pages-en "$PAGES_EN" \
+            --out-dir dist/release/metadata
+
+      - name: Stage 5 — Build Interactive GitHub Pages Companion (docs/)
+        run: |
+          python -m engine.build_companion \
+            --volume build/volume.json \
+            --dist-dir dist/release \
+            --docs-dir docs
+
+      - name: Package Ready-to-Upload Release Bundle
+        run: |
+          mkdir -p bundle
+          cp dist/release/*.pdf bundle/
+          cp -r dist/release/metadata bundle/
+          cp -r dist/release/proofs bundle/
+          zip -r monogrid-release-bundle.zip bundle/
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: monogrid-release-bundle
+          path: monogrid-release-bundle.zip
+
+      - name: Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy-pages:
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Interactive Companion to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

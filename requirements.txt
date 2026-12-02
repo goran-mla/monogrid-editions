@@ -1,0 +1,5 @@
+typst>=0.13.0
+pymupdf>=1.24.0
+pyyaml>=6.0.1
+qrcode[pil]>=7.4.2
+python-sat>=1.8.dev13

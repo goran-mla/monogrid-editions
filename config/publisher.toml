@@ -1,0 +1,16 @@
+[brand]
+imprint_name = "MonoGrid Editions"
+tagline_de = "Eindeutig lösbare Logikrätsel ohne Raten"
+tagline_en = "Deductive Logic Puzzles Without Guessing"
+website_url = "https://goran-mla.github.io/monogrid-editions/"
+polar_checkout_url = "https://polar.sh/monogrid-editions"
+support_email = "mgocka@gmail.com"
+
+[legal]
+company_name = "Goran Mladenović s.p."
+street_address = "Savinjsko nabrežje 6"
+postal_city = "3000 Celje, Slovenia"
+contact_email = "mgocka@gmail.com"
+eu_gpsr_note_de = "Verantwortliche Person gemäß EU-Produktsicherheitsverordnung (GPSR):"
+eu_gpsr_note_en = "Responsible Economic Operator under EU General Product Safety Regulation (GPSR):"
+copyright_year = 2026

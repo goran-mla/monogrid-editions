@@ -1,0 +1,137 @@
+volume_id: vol01_loop_bridges
+series_number: 1
+roman_number: "I"
+seed: 20261201
+cover_bg_hex: "#1B3142"     # Deep Prussian Editorial Indigo (classic European clothbound)
+paper_inset_hex: "#F5EFE2"  # Warm Unbleached Book Cream
+accent_hex: "#B5893D"       # Muted Bookbinding Brass / Ochre
+trim_in:
+  width: 6.0
+  height: 9.0
+paper: cream                # KDP cream paper caliper = 0.0025 in/page
+
+pricing:
+  de_eur: 11.95
+  us_usd: 11.95
+  uk_gbp: 9.95
+  polar_eink_eur: 6.90
+
+titles:
+  de:
+    title: "Logikrätsel für Erwachsene – Schwer"
+    cover_line1: "Logikrätsel"
+    cover_line2: "für Erwachsene"
+    subtitle: "200 Rundweg- & Brückenrätsel (Loop & Bridges) mit geprüfter Lösung"
+    cover_sub: "200 Rundweg- & Brückenrätsel · Schwer"
+    series: "MonoGrid Edition · Band I"
+    back_headline: "Reine Logik. Kein Raten. Jede Aufgabe eindeutig lösbar."
+    back_blurb: >-
+      Viele Rätselhefte enttäuschen mit winzigen Gittern, unklaren Regeln oder
+      Aufgaben, die am Ende nur durch blindes Probieren aufgehen. Jedes der 200
+      Rundweg- und Brückenrätsel in diesem Band wurde sorgfältig komponiert,
+      mathematisch auf genau eine eindeutige Lösung geprüft und behutsam in drei
+      Schwierigkeitsstufen gegliedert.
+    back_bullets:
+      - "100 Rundweg-Rätsel (Loop) und 100 Brückenrätsel (Bridges) von Einstieg bis Experte"
+      - "100 % deduktiv lösbar – garantiert ohne Raten und ohne mehrdeutige Gitter"
+      - "Klar illustrierte Schritt-für-Schritt-Einführung zu Beginn jedes Kapitels"
+      - "Ruhige Buchtypografie mit großzügigem Weißraum auf Cremepapier (6×9 Zoll)"
+      - "Kostenloser Online-Hinweisgeber per QR-Code für den jeweils nächsten logischen Schritt"
+    keywords:
+      - "logikrätsel für erwachsene schwer"
+      - "rundweg rätselbuch erwachsene"
+      - "brückenrätsel buch mit lösungen"
+      - "japanische logikrätsel erwachsene"
+      - "knobelbuch erwachsene anspruchsvoll"
+      - "denksport logik buch geschenk"
+      - "rätselbuch ohne raten deduktion"
+  en:
+    title: "Hard Logic Puzzles for Adults"
+    cover_line1: "Hard Logic Puzzles"
+    cover_line2: "for Adults"
+    subtitle: "200 Loop & Bridges Logic Grids with Verified Unique Solutions"
+    cover_sub: "200 Loop & Bridges Grids · Challenging to Expert"
+    series: "MonoGrid Edition · Vol. I"
+    back_headline: "Pure Deduction. Zero Guessing. Every Grid Uniquely Solvable."
+    back_blurb: >-
+      Too many puzzle books disappoint with cramped diagrams, printing errors,
+      and dead ends that force trial-and-error. Every one of the 200 Loop and
+      Bridges puzzles in this volume has been mathematically verified to have a
+      single unique solution—designed for calm, focused pen-on-paper reasoning
+      across three progressive levels.
+    back_bullets:
+      - "100 Loop Logic puzzles and 100 Bridges Logic puzzles across three calibrated tiers"
+      - "100% pure deductive paths—guaranteed zero guessing and no ambiguous grids"
+      - "Clear illustrated step-by-step walkthroughs before each puzzle family"
+      - "Refined book typography with generous margins on warm cream paper (6×9 in)"
+      - "Free QR Companion offering one logical hint at a time without spoilers"
+    keywords:
+      - "hard logic puzzles for adults"
+      - "loop logic puzzle book adults"
+      - "bridges logic puzzles verified"
+      - "japanese style logic puzzles adults"
+      - "deductive brain teasers book"
+      - "math logic puzzle book gift"
+      - "zero guessing logic grids"
+
+sections:
+  - id: loop_standard
+    family: loop
+    tier: 1
+    label_de: "Teil I · Rundweg — Einstieg & Struktur"
+    label_en: "Part I · Loop Logic — Foundation"
+    count: 30
+    rows: 7
+    cols: 7
+    min_score: 25
+    max_score: 120
+  - id: loop_hard
+    family: loop
+    tier: 2
+    label_de: "Teil II · Rundweg — Fordernd"
+    label_en: "Part II · Loop Logic — Challenging"
+    count: 40
+    rows: 9
+    cols: 9
+    min_score: 70
+    max_score: 220
+  - id: loop_expert
+    family: loop
+    tier: 3
+    label_de: "Teil III · Rundweg — Experte"
+    label_en: "Part III · Loop Logic — Expert"
+    count: 30
+    rows: 10
+    cols: 10
+    min_score: 110
+    max_score: 360
+  - id: bridges_standard
+    family: bridges
+    tier: 1
+    label_de: "Teil IV · Brückenrätsel — Einstieg & Struktur"
+    label_en: "Part IV · Bridges Logic — Foundation"
+    count: 30
+    rows: 8
+    cols: 8
+    min_score: 10
+    max_score: 60
+  - id: bridges_hard
+    family: bridges
+    tier: 2
+    label_de: "Teil V · Brückenrätsel — Fordernd"
+    label_en: "Part V · Bridges Logic — Challenging"
+    count: 40
+    rows: 10
+    cols: 10
+    min_score: 25
+    max_score: 120
+  - id: bridges_expert
+    family: bridges
+    tier: 3
+    label_de: "Teil VI · Brückenrätsel — Experte"
+    label_en: "Part VI · Bridges Logic — Expert"
+    count: 30
+    rows: 11
+    cols: 11
+    min_score: 40
+    max_score: 260
