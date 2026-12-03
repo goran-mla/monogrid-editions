@@ -70,10 +70,7 @@ jobs:
 
       - name: Stage 5 — Build Interactive GitHub Pages Companion (docs/)
         run: |
-          python -m engine.build_companion \
-            --volume build/volume.json \
-            --dist-dir dist/release \
-            --docs-dir docs
+          python -m engine.build_companion --docs-dir docs
 
       - name: Package Ready-to-Upload Release Bundle
         run: |

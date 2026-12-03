@@ -72,7 +72,12 @@ def export_metadata(volume_json: Path, page_counts: dict[str, int], out_dir: Pat
                 "interior_pages": pages,
                 "cover_spine_width_in": spine_in,
                 "cover_finish": "Matte",
-                "ai_generated_content_disclosure": "No (100% deterministic algorithmic solvers + procedural vector Typst layout)",
+                "ai_generated_content_disclosure": (
+                    "Recommended SAFE choice: Select 'Yes' -> Text: 'Some, with extensive editing' & Translations: 'Yes' "
+                    "(since an AI assistant drafted the short rule intros/DE-EN translations), Images: 'No' (100% deterministic SVG/Typst math grids). "
+                    "Internal to Amazon only — invisible to buyers, zero impact on royalties/ranking. "
+                    "(Select 'No' ONLY if you manually rewrite the short intro/rules text yourself.)"
+                ),
                 "low_content_checkbox": "No (unique solver-verified puzzles + illustrated rule tutorials -> qualifies for free KDP ISBN)",
             },
             "pricing": {
